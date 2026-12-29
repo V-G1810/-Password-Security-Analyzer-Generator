@@ -1,6 +1,6 @@
 # Password Security Analyzer & Generator
 
-A simple password utility built with **React + Vite** and a **Node.js/Express API**. It analyzes password strength, detects basic weaknesses, gives security recommendations, and generates secure random passwords.
+A simple password utility built with **React + Vite**, a **Node.js/Express API**, and **Supabase (PostgreSQL + Auth)**. It analyzes password strength, detects basic weaknesses, gives security recommendations, generates secure random passwords, and saves each user's generator preferences.
 
 ## Phase 1 — Frontend
 
@@ -19,6 +19,30 @@ A simple password utility built with **React + Vite** and a **Node.js/Express AP
 - Security recommendations for each weakness
 - Passwords are never logged or stored
 - Frontend calls the API and falls back to the same shared logic if the API is offline
+
+## Phase 3 — Database integration
+
+- `Users` table linked to Supabase Auth users
+- `Security_Preferences` table stores only generator settings: length and character-type choices
+- `GET /api/preferences` loads the logged-in user's saved settings
+- `PUT /api/preferences` saves the logged-in user's settings
+- Row Level Security (RLS) restricts every row to its owner
+- Actual passwords are never stored in the database
+
+### Supabase setup
+
+1. Create a project at https://supabase.com.
+2. Open **SQL Editor** and run `supabase/schema.sql`.
+3. Copy `.env.example` to `.env` and fill in your project values:
+
+```text
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+4. In Supabase **Authentication → Providers**, keep Email enabled. For quick local testing, you can disable email confirmation; otherwise confirm the email before logging in.
 
 ## Run locally
 
@@ -45,40 +69,45 @@ npm run start        # API only
 
 ```text
 shared/
-  password.js     Shared analysis, weakness detection, and generation logic
+  password.js       Shared analysis, weakness detection, and generation logic
 server/
-  index.js        Express API (Phase 2)
+  index.js          Express API (Phase 2 and 3)
+  supabase.js       Server-side Supabase client and token verification
+supabase/
+  schema.sql        Users and Security_Preferences tables, RLS, triggers
 src/
-  App.jsx         UI and state
-  App.css         White-theme responsive styles
-  api.js          Frontend API client
-  password.js     Local fallback re-export
-  main.jsx        React entry point
+  App.jsx           UI and state
+  App.css           White-theme responsive styles
+  api.js            Frontend API client
+  password.js       Local fallback re-export
+  main.jsx          React entry point
 ```
 
 ## Environment variables
 
-Copy `.env.example` to `.env` and fill in values when needed. Never commit `.env`.
+Copy `.env.example` to `.env` and fill in values. Never commit `.env`.
 
 ```text
 PORT=3001
 CLIENT_ORIGIN=http://localhost:5173
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_ANON_KEY=your-anon-key
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-key
 VITE_API_URL=
 ```
-
-Supabase variables are added in Phase 3 and Phase 4.
 
 ## Security notes
 
 - No API keys or secrets are stored in the code.
 - `.env` files are ignored by Git.
 - Passwords stay in the browser tab and are only sent to the local API for analysis/generation.
-- Phase 3 will add Supabase/PostgreSQL preference storage (never actual passwords).
-- Phase 4 will add authentication and per-user access control.
+- The database stores only generator preferences, never actual passwords.
+- Phase 4 will add registration, login, and session handling in the UI.
 
 ## Roadmap
 
 - [x] Phase 1 — Requirement analysis and frontend
 - [x] Phase 2 — Backend API, weakness detection, recommendations
-- [ ] Phase 3 — Database integration and saved preferences
+- [x] Phase 3 — Database integration and saved preferences
 - [ ] Phase 4 — Secure authentication and session management

@@ -34,3 +34,21 @@ export function generatePasswordApi(options) {
     body: JSON.stringify(options),
   })
 }
+
+export function getPreferences(token) {
+  return request('/api/preferences', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+export function savePreferences(token, preferences) {
+  return request('/api/preferences', {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(preferences),
+  })
+}
