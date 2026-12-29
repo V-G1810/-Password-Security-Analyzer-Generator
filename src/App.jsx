@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { analyzePassword, generatePassword } from './password.js'
+import { analyzePasswordApi, generatePasswordApi } from './api.js'
 
 const CHECK_ITEMS = [
   { key: 'length', label: 'At least 12 characters' },
@@ -9,21 +10,88 @@ const CHECK_ITEMS = [
   { key: 'symbol', label: 'Symbol' },
 ]
 
+const OPTION_ITEMS = [
+  { key: 'includeLowercase', label: 'Lowercase (a-z)' },
+  { key: 'includeUppercase', label: 'Uppercase (A-Z)' },
+  { key: 'includeNumbers', label: 'Numbers (0-9)' },
+  { key: 'includeSymbols', label: 'Symbols (!@#...)' },
+]
+
+const DEFAULT_OPTIONS = {
+  includeLowercase: true,
+  includeUppercase: true,
+  includeNumbers: true,
+  includeSymbols: true,
+}
+
 export default function App() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [length, setLength] = useState(16)
+  const [options, setOptions] = useState(DEFAULT_OPTIONS)
   const [generated, setGenerated] = useState('')
   const [copied, setCopied] = useState(false)
+  const [apiResult, setApiResult] = useState(null)
+  const [analysisSource, setAnalysisSource] = useState('local')
+  const [generating, setGenerating] = useState(false)
+  const [error, setError] = useState('')
 
-  const result = useMemo(() => analyzePassword(password), [password])
+  const localResult = useMemo(() => analyzePassword(password), [password])
+  const result = apiResult ?? localResult
 
-  const handleGenerate = () => {
-    const nextPassword = generatePassword(length)
-    setGenerated(nextPassword)
-    setPassword(nextPassword)
-    setShowPassword(false)
-    setCopied(false)
+  useEffect(() => {
+    setApiResult(null)
+    setAnalysisSource('local')
+    if (!password) return undefined
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      try {
+        const data = await analyzePasswordApi(password, controller.signal)
+        if (!controller.signal.aborted) {
+          setApiResult(data.result)
+          setAnalysisSource('api')
+        }
+      } catch {
+        // Keep the local result if the API is not running.
+      }
+    }, 250)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [password])
+
+  const handleGenerate = async () => {
+    setGenerating(true)
+    setError('')
+    const requestOptions = { length, ...options }
+
+    try {
+      const data = await generatePasswordApi(requestOptions)
+      setGenerated(data.password)
+      setPassword(data.password)
+    } catch {
+      try {
+        const fallback = generatePassword(requestOptions)
+        setGenerated(fallback)
+        setPassword(fallback)
+      } catch {
+        setError('Could not generate a password. Please try again.')
+      }
+    } finally {
+      setGenerating(false)
+      setShowPassword(false)
+      setCopied(false)
+    }
+  }
+
+  const toggleOption = (key) => {
+    setOptions((current) => {
+      const next = { ...current, [key]: !current[key] }
+      return Object.values(next).some(Boolean) ? next : current
+    })
   }
 
   const handleCopy = async () => {
@@ -100,7 +168,10 @@ export default function App() {
           {result ? (
             <div className="result" aria-live="polite">
               <div className="strength-head">
-                <span className="strength-label">Strength</span>
+                <span className="strength-label">
+                  Strength
+                  <span className="source-badge">{analysisSource === 'api' ? 'API' : 'Local'}</span>
+                </span>
                 <span className={`strength-value level-${result.score}`}>{result.label}</span>
               </div>
 
@@ -132,6 +203,24 @@ export default function App() {
                   )
                 })}
               </ul>
+
+              {result.weaknesses?.length > 0 && (
+                <div className="feedback">
+                  <h3>Weaknesses</h3>
+                  <ul className="feedback-list warning">
+                    {result.weaknesses.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
+
+              {result.recommendations?.length > 0 && (
+                <div className="feedback">
+                  <h3>Recommendations</h3>
+                  <ul className="feedback-list">
+                    {result.recommendations.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
             </div>
           ) : (
             <p className="empty">Start typing to see strength indicators.</p>
@@ -160,9 +249,27 @@ export default function App() {
             <span>64</span>
           </div>
 
-          <button type="button" className="primary" onClick={handleGenerate}>
-            Generate password
+          <fieldset className="options">
+            <legend>Character types</legend>
+            <div className="options-grid">
+              {OPTION_ITEMS.map((item) => (
+                <label key={item.key} className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={options[item.key]}
+                    onChange={() => toggleOption(item.key)}
+                  />
+                  <span>{item.label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <button type="button" className="primary" onClick={handleGenerate} disabled={generating}>
+            {generating ? 'Generating...' : 'Generate password'}
           </button>
+
+          {error && <p className="error" role="alert">{error}</p>}
 
           {generated && (
             <div className="generated-box">
