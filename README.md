@@ -111,3 +111,7 @@ VITE_API_URL=
 - [x] Phase 2 — Backend API, weakness detection, recommendations
 - [x] Phase 3 — Database integration and saved preferences
 - [ ] Phase 4 — Secure authentication and session management
+
+
+this is the application on vercel you can try it through this link
+https://password-security-analyzer-generato.vercel.app/ 
